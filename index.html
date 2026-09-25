@@ -1,0 +1,134 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#0b3b70">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="apple-mobile-web-app-title" content="Mi Economía">
+  <link rel="apple-touch-icon" href="icon-180.png">
+  <link rel="manifest" href="manifest.json">
+  <link rel="stylesheet" href="styles.css">
+  <title>Mi Economía Familiar</title>
+</head>
+<body>
+  <header class="topbar">
+    <div>
+      <div class="app-title">Mi Economía Familiar</div>
+      <div class="subtitle">Juan y familia · V4</div>
+    </div>
+    <button id="settingsBtn" class="icon-btn" aria-label="Configuración">⚙</button>
+  </header>
+
+  <main>
+    <section id="home" class="screen active">
+      <div class="month-picker">
+        <button data-action="prevMonth">‹</button>
+        <strong id="homeMonth"></strong>
+        <button data-action="nextMonth">›</button>
+      </div>
+
+      <div class="summary-grid">
+        <div class="summary income"><span>Ingresos</span><strong id="homeIncome">$ 0</strong></div>
+        <div class="summary expense"><span>Gastos</span><strong id="homeExpense">$ 0</strong></div>
+        <div class="summary balance"><span>Saldo</span><strong id="homeBalance">$ 0</strong></div>
+      </div>
+
+      <div class="action-row">
+        <button class="primary income-btn" data-action="newIncome">＋ Nuevo ingreso</button>
+        <button class="primary expense-btn" data-action="newExpense">＋ Nuevo gasto</button>
+      </div>
+
+      <div class="section-title">Últimos movimientos <button class="link-btn" data-action="movements">Ver todos ›</button></div>
+      <div id="homeMovements" class="list"></div>
+    </section>
+
+    <section id="movementForm" class="screen">
+      <button class="back" data-action="home">‹ Volver</button>
+      <h1 id="formTitle">Nuevo gasto</h1>
+
+      <label>Fecha
+        <input id="dateInput" type="date">
+      </label>
+
+      <label>Motivo
+        <select id="motivoSelect"></select>
+      </label>
+
+      <label>Descripción <span class="optional">(opcional)</span>
+        <input id="descriptionInput" type="text" placeholder="Ej.: Carrefour">
+      </label>
+
+      <label>Importe
+        <input id="amountInput" type="number" inputmode="decimal" step="0.01" placeholder="0">
+      </label>
+
+      <button id="saveBtn" class="save-btn">Guardar</button>
+      <p id="formStatus" class="status"></p>
+    </section>
+
+    <section id="movements" class="screen">
+      <button class="back" data-action="home">‹ Volver</button>
+      <h1 id="movementsTitle">Movimientos</h1>
+      <input id="searchInput" class="search" placeholder="⌕ Buscar...">
+      <div class="filter-row">
+        <button class="filter active" data-filter="all">Todos</button>
+        <button class="filter" data-filter="expense">Gastos</button>
+        <button class="filter" data-filter="income">Ingresos</button>
+      </div>
+      <div id="movementList" class="list"></div>
+    </section>
+
+    <section id="summary" class="screen">
+      <button class="back" data-action="home">‹ Volver</button>
+      <h1 id="summaryTitle">Resumen</h1>
+      <div class="summary-grid">
+        <div class="summary income"><span>Ingresos</span><strong id="sumIncome">$ 0</strong></div>
+        <div class="summary expense"><span>Gastos</span><strong id="sumExpense">$ 0</strong></div>
+        <div class="summary balance"><span>Saldo</span><strong id="sumBalance">$ 0</strong></div>
+      </div>
+      <h3>Gastos por categoría</h3>
+      <div id="categorySummary" class="category-summary"></div>
+    </section>
+
+    <section id="categories" class="screen">
+      <button class="back" data-action="home">‹ Volver</button>
+      <h1>Categorías</h1>
+      <div id="categoryList" class="list"></div>
+    </section>
+
+    <section id="settings" class="screen">
+      <button class="back" data-action="home">‹ Volver</button>
+      <h1>Configuración</h1>
+      <div class="card">
+        <h3>Excel</h3>
+        <p>Archivo objetivo: <strong>Gastos Mensuales - 2026.xlsx</strong></p>
+        <p id="connectionStatus">V4: conectada al registro online de movimientos.</p>
+        <button id="connectExcelBtn" class="save-btn">Probar conexión online</button>
+      </div>
+      <div class="card">
+        <h3>Sincronización</h3>
+        <p>Cada movimiento se guarda primero en Google Sheets y también queda respaldado localmente en este dispositivo.</p>
+        <p>En la siguiente etapa, los movimientos pendientes se pasarán al Excel maestro respetando su estructura.</p>
+      </div>
+      <div class="card">
+        <h3>Importante</h3>
+        <p>La fecha determina automáticamente la hoja mensual: Ene, Feb, Mar… Dic.</p>
+        <p>La aplicación escribe las columnas Motivo, Importe, Fecha y Categoría, respetando el diseño de tu planilla.</p>
+      </div>
+    </section>
+  </main>
+
+  <nav class="bottom-nav">
+    <button data-nav="home">⌂<span>Inicio</span></button>
+    <button data-nav="movements">☷<span>Movimientos</span></button>
+    <button data-nav="summary">▥<span>Resumen</span></button>
+    <button data-nav="categories">◇<span>Categorías</span></button>
+  </nav>
+
+<script src="config.js"></script>
+<script src="app.js"></script>
+<script>if ("serviceWorker" in navigator && location.protocol !== "file:") { window.addEventListener("load",()=>navigator.serviceWorker.register("./sw.js")); }</script>
+</body>
+</html>
