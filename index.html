@@ -9,25 +9,40 @@
   <meta name="apple-mobile-web-app-title" content="Mi Economía">
   <link rel="apple-touch-icon" href="icon-180.png">
   <link rel="manifest" href="manifest.json">
-  <link rel="stylesheet" href="styles.css">
+  <link rel="stylesheet" href="styles.css?v=5">
   <title>Mi Economía Familiar</title>
 </head>
 <body>
   <header class="topbar">
     <div>
       <div class="app-title">Mi Economía Familiar</div>
-      <div class="subtitle">Juan y familia · V4</div>
+      <div class="subtitle">Juan y familia · V5</div>
     </div>
     <button id="settingsBtn" class="icon-btn" aria-label="Configuración">⚙</button>
   </header>
 
   <main>
-    <section id="home" class="screen active">
-      <div class="month-picker">
-        <button data-action="prevMonth">‹</button>
-        <strong id="homeMonth"></strong>
-        <button data-action="nextMonth">›</button>
+    <div id="periodPicker" class="period-picker" aria-label="Período de consulta">
+      <div class="period-selects">
+        <label for="yearSelect">Año
+          <select id="yearSelect" aria-label="Año"></select>
+        </label>
+        <label for="monthSelect">Mes
+          <select id="monthSelect" aria-label="Mes"></select>
+        </label>
       </div>
+      <div class="month-picker">
+        <button data-action="prevMonth" aria-label="Mes anterior">‹</button>
+        <strong id="homeMonth" aria-live="polite"></strong>
+        <button data-action="nextMonth" aria-label="Mes siguiente">›</button>
+      </div>
+      <div class="period-footer">
+        <small>Movimientos de este dispositivo</small>
+        <button data-action="today" class="link-btn">Mes actual</button>
+      </div>
+    </div>
+    <p id="localNotice" class="local-notice" hidden>Prueba local: no se envían movimientos a Google Sheets.</p>
+    <section id="home" class="screen active">
 
       <div class="summary-grid">
         <div class="summary income"><span>Ingresos</span><strong id="homeIncome">$ 0</strong></div>
@@ -49,7 +64,7 @@
       <h1 id="formTitle">Nuevo gasto</h1>
 
       <label>Fecha
-        <input id="dateInput" type="date">
+        <input id="dateInput" type="date" min="2026-01-01" max="2040-12-31" required>
       </label>
 
       <label>Motivo
@@ -64,6 +79,10 @@
         <input id="amountInput" type="number" inputmode="decimal" step="0.01" placeholder="0">
       </label>
 
+      <div id="futureNotice" class="local-notice" hidden>
+        Para no modificar el Excel de 2026 por error, desactivá el sincronizador V7 antes de registrar movimientos de otro año. Se enviarán a Google Sheets hasta que configuremos el sincronizador multianual.
+        <label class="confirm-label"><input id="futureConfirm" type="checkbox"> Confirmo que el sincronizador de 2026 está desactivado o ya fue reemplazado por uno multianual.</label>
+      </div>
       <button id="saveBtn" class="save-btn">Guardar</button>
       <p id="formStatus" class="status"></p>
     </section>
@@ -103,19 +122,19 @@
       <h1>Configuración</h1>
       <div class="card">
         <h3>Excel</h3>
-        <p>Archivo objetivo: <strong>Gastos Mensuales - 2026.xlsx</strong></p>
-        <p id="connectionStatus">V4: conectada al registro online de movimientos.</p>
-        <button id="connectExcelBtn" class="save-btn">Probar conexión online</button>
+        <p>Período seleccionado: <strong id="targetWorkbook"></strong></p>
+        <p>V5 · años 2026 a 2040.</p>
+        <p>El sincronizador de Windows se debe actualizar por separado para dirigir cada año a su propio Excel.</p>
       </div>
       <div class="card">
         <h3>Sincronización</h3>
-        <p>Cada movimiento se guarda primero en Google Sheets y también queda respaldado localmente en este dispositivo.</p>
+        <p>Cada movimiento se registra en este dispositivo y se intenta enviar a Google Sheets. La confirmación se consulta en Google Sheets.</p>
         <p>En la siguiente etapa, los movimientos pendientes se pasarán al Excel maestro respetando su estructura.</p>
       </div>
       <div class="card">
         <h3>Importante</h3>
         <p>La fecha determina automáticamente la hoja mensual: Ene, Feb, Mar… Dic.</p>
-        <p>La aplicación escribe las columnas Motivo, Importe, Fecha y Categoría, respetando el diseño de tu planilla.</p>
+        <p>Los totales de la app incluyen solamente los movimientos registrados en este dispositivo, no todo el historial de Excel o Google Sheets.</p>
       </div>
     </section>
   </main>
@@ -127,8 +146,8 @@
     <button data-nav="categories">◇<span>Categorías</span></button>
   </nav>
 
-<script src="config.js"></script>
-<script src="app.js"></script>
-<script>if ("serviceWorker" in navigator && location.protocol !== "file:") { window.addEventListener("load",()=>navigator.serviceWorker.register("./sw.js")); }</script>
+<script src="config.js?v=5"></script>
+<script src="app.js?v=5"></script>
+<script>if ("serviceWorker" in navigator && location.protocol !== "file:") { window.addEventListener("load",()=>navigator.serviceWorker.register("./sw.js",{updateViaCache:"none"}).catch(console.warn)); }</script>
 </body>
 </html>

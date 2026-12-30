@@ -1,5 +1,29 @@
-const CACHE="mef-v4-1";
-const ASSETS=["./","./index.html","./styles.css","./config.js","./app.js","./manifest.json","./icon-180.png","./icon-192.png","./icon-512.png"];
-self.addEventListener("install",e=>e.waitUntil(caches.open(CACHE).then(c=>c.addAll(ASSETS))));
-self.addEventListener("activate",e=>e.waitUntil(caches.keys().then(keys=>Promise.all(keys.filter(k=>k!==CACHE).map(k=>caches.delete(k))))));
-self.addEventListener("fetch",e=>{if(e.request.method!=="GET") return; e.respondWith(fetch(e.request).then(r=>{const copy=r.clone();caches.open(CACHE).then(c=>c.put(e.request,copy));return r;}).catch(()=>caches.match(e.request).then(r=>r||caches.match("./index.html"))));});
+const CACHE="mef-v5-1";
+const ASSETS=["./","./index.html","./styles.css?v=5","./config.js?v=5","./app.js?v=5","./manifest.json","./icon-180.png","./icon-192.png","./icon-512.png"];
+self.addEventListener("install",event=>{
+  event.waitUntil(caches.open(CACHE).then(cache=>cache.addAll(ASSETS)).then(()=>self.skipWaiting()));
+});
+self.addEventListener("activate",event=>{
+  event.waitUntil(caches.keys().then(keys=>Promise.all(keys.filter(k=>k.startsWith("mef-")&&k!==CACHE).map(k=>caches.delete(k)))).then(()=>self.clients.claim()));
+});
+self.addEventListener("fetch",event=>{
+  const request=event.request;
+  const url=new URL(request.url);
+  if(request.method!=="GET"||url.origin!==self.location.origin||!url.pathname.startsWith(new URL(self.registration.scope).pathname))return;
+  event.respondWith((async()=>{
+    try{
+      const response=await fetch(request);
+      if(response.ok){
+        const cache=await caches.open(CACHE);
+        await cache.put(request,response.clone());
+      }
+      return response;
+    }catch(error){
+      const cache=await caches.open(CACHE);
+      const saved=await cache.match(request);
+      if(saved)return saved;
+      if(request.mode==="navigate")return await cache.match("./index.html")||Response.error();
+      return Response.error();
+    }
+  })());
+});

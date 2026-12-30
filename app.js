@@ -2,16 +2,16 @@ const monthNames=["Ene","Feb","Mar","Abr","May","Jun","Jul","Ago","Sep","Oct","N
 const monthLong=["Enero","Febrero","Marzo","Abril","Mayo","Junio","Julio","Agosto","Septiembre","Octubre","Noviembre","Diciembre"];
 
 /*
- V4 — lógica adaptada al diseño de Gastos Mensuales - 2026.xlsx
+ V5 — selección multianual (2026–2040). Se preserva el almacenamiento de V4.
 
  GASTOS:
    Hoja mensual (Ene...Dic)
    Columnas A:D = Motivo | Importe | Fecha | Categoría
 
  INGRESOS:
-   Hoja 2026 (consolidado)
+   Hoja del año correspondiente (consolidado, cuando se adapte el sincronizador)
    La fecha determina el mes; el motivo determina la fila de ingreso
-   y el mes determina la columna. La V4 registra cada movimiento online y mantiene una copia local de respaldo.
+   y el mes determina la columna. La app registra cada movimiento online y mantiene una copia local de respaldo.
 */
 
 const incomeMotives=[
@@ -40,8 +40,13 @@ const expenseMotives=[
  "Alquiler Teodoro Garcia 2309","Sueldo Maca"
 ];
 
-let currentMonth=new Date().getMonth();
-let currentYear=2026;
+const MIN_YEAR=2026, MAX_YEAR=2040;
+const deviceToday=new Date();
+let currentYear=Math.min(MAX_YEAR,Math.max(MIN_YEAR,deviceToday.getFullYear()));
+let currentMonth=deviceToday.getFullYear()<MIN_YEAR?0:deviceToday.getFullYear()>MAX_YEAR?11:deviceToday.getMonth();
+const localDemo=location.protocol==="file:";
+let activeScreen="home";
+let lastTodayPeriod=isoDate(deviceToday).slice(0,7);
 let formType="expense";
 let activeFilter="all";
 
@@ -53,16 +58,53 @@ function isoDate(d){
   const day=String(x.getDate()).padStart(2,"0");
   return `${y}-${m}-${day}`;
 }
-function getMonthIndex(date){return new Date(date+"T12:00:00").getMonth()}
+function getMonthIndex(date){return Number(date.slice(5,7))-1}
 function sheetForDate(date){return monthNames[getMonthIndex(date)]}
 function monthLabel(){return `${monthLong[currentMonth]} ${currentYear}`}
-function storageKey(y,m){return `mef_v3_${y}_${String(m+1).padStart(2,"0")}`}
+// No cambiar el prefijo mef_v3_: contiene los movimientos históricos de V3/V4.
+function storageKey(y,m){return `${localDemo?"mef_v5_demo":"mef_v3"}_${y}_${String(m+1).padStart(2,"0")}`}
 function loadMonth(y=currentYear,m=currentMonth){return JSON.parse(localStorage.getItem(storageKey(y,m))||"[]")}
 function saveMonth(y,m,data){localStorage.setItem(storageKey(y,m),JSON.stringify(data))}
-function show(id){document.querySelectorAll(".screen").forEach(x=>x.classList.remove("active"));document.getElementById(id).classList.add("active");render()}
+function show(id){
+  activeScreen=id;
+  document.querySelectorAll(".screen").forEach(x=>x.classList.remove("active"));
+  document.getElementById(id).classList.add("active");
+  document.getElementById("periodPicker").hidden=!["home","movements","summary"].includes(id);
+  render();
+}
+function setPeriod(y,m){
+  if(!Number.isInteger(y)||!Number.isInteger(m)||y<MIN_YEAR||y>MAX_YEAR||m<0||m>11)return;
+  currentYear=y; currentMonth=m; render();
+}
+function shiftMonth(delta){
+  const index=currentYear*12+currentMonth+delta;
+  setPeriod(Math.floor(index/12),((index%12)+12)%12);
+}
+function selectToday(){
+  const d=new Date(), y=d.getFullYear();
+  if(y<MIN_YEAR)setPeriod(MIN_YEAR,0);
+  else if(y>MAX_YEAR)setPeriod(MAX_YEAR,11);
+  else setPeriod(y,d.getMonth());
+}
+function validDate(date){
+  if(!/^\d{4}-\d{2}-\d{2}$/.test(date)||getYear(date)<MIN_YEAR||getYear(date)>MAX_YEAR)return false;
+  const [y,m,d]=date.split("-").map(Number);
+  const parsed=new Date(y,m-1,d,12);
+  return parsed.getFullYear()===y&&parsed.getMonth()===m-1&&parsed.getDate()===d;
+}
+function refreshFutureNotice(){
+  const date=document.getElementById("dateInput").value;
+  document.getElementById("futureNotice").hidden=localDemo||!validDate(date)||getYear(date)===2026;
+  document.getElementById("futureConfirm").checked=false;
+}
 
 function render(){
   document.getElementById("homeMonth").textContent=monthLabel();
+  document.getElementById("yearSelect").value=String(currentYear);
+  document.getElementById("monthSelect").value=String(currentMonth);
+  document.getElementById("targetWorkbook").textContent=`Gastos Mensuales - ${currentYear}.xlsx`;
+  document.querySelector('[data-action="prevMonth"]').disabled=currentYear===MIN_YEAR&&currentMonth===0;
+  document.querySelector('[data-action="nextMonth"]').disabled=currentYear===MAX_YEAR&&currentMonth===11;
   const data=loadMonth();
   const inc=data.filter(x=>x.type==="income").reduce((s,x)=>s+x.amount,0);
   const exp=data.filter(x=>x.type==="expense").reduce((s,x)=>s+x.amount,0);
@@ -104,7 +146,10 @@ function populateMotivos(){
 function openForm(type){
   formType=type;
   document.getElementById("formTitle").textContent=type==="income"?"Nuevo ingreso":"Nuevo gasto";
-  document.getElementById("dateInput").value=isoDate(new Date());
+  const today=isoDate(new Date());
+  const selected=`${currentYear}-${String(currentMonth+1).padStart(2,"0")}`;
+  document.getElementById("dateInput").value=today.startsWith(selected)?today:`${selected}-01`;
+  refreshFutureNotice();
   document.getElementById("descriptionInput").value="";
   document.getElementById("amountInput").value="";
   document.getElementById("formStatus").textContent="";
@@ -136,7 +181,15 @@ async function saveMovement(){
   const amount=Number(document.getElementById("amountInput").value);
   const description=document.getElementById("descriptionInput").value.trim();
   const status=document.getElementById("formStatus");
-  if(!date||!motivo||!(amount>0)){
+  if(!validDate(date)){
+    status.textContent="Elegí una fecha válida entre 2026 y 2040.";
+    return;
+  }
+  if(!localDemo&&getYear(date)>2026&&!document.getElementById("futureConfirm").checked){
+    status.textContent="Confirmá primero que el sincronizador de 2026 está desactivado o reemplazado.";
+    return;
+  }
+  if(!motivo||!Number.isFinite(amount)||!(amount>0)){
     status.textContent="Completá fecha, motivo e importe.";
     return;
   }
@@ -146,13 +199,19 @@ async function saveMovement(){
     id:Date.now(), date,motivo,description,amount,type:formType,
     syncStatus:"sending",
     destination:formType==="expense"
-      ? {sheet:sheetForDate(date),columns:["Motivo","Importe","Fecha","Categoría"]}
-      : {sheet:"2026",monthColumn:monthLong[month],incomeRow:motivo}
+      ? {year,sheet:sheetForDate(date),columns:["Motivo","Importe","Fecha","Categoría"]}
+      : {year,sheet:String(year),monthColumn:monthLong[month],incomeRow:motivo}
   };
 
   const old=loadMonth(year,month);
   saveMonth(year,month,[...old,item]);
   currentYear=year; currentMonth=month;
+  if(localDemo){
+    saveMonth(year,month,loadMonth(year,month).map(x=>x.id===item.id?{...x,syncStatus:"demo"}:x));
+    status.textContent="Prueba guardada localmente. No se envió a Google Sheets.";
+    show("home");
+    return;
+  }
   status.textContent="Guardando online…";
   document.getElementById("saveBtn").disabled=true;
 
@@ -160,7 +219,7 @@ async function saveMovement(){
     await sendOnline(item);
     const data=loadMonth(year,month).map(x=>x.id===item.id?{...x,syncStatus:"sent"}:x);
     saveMonth(year,month,data);
-    status.textContent="✓ Movimiento enviado. Verificalo en la hoja Movimientos.";
+    status.textContent="Solicitud enviada. Verificá la recepción en Google Sheets.";
     setTimeout(()=>show("home"),1200);
   }catch(err){
     const data=loadMonth(year,month).map(x=>x.id===item.id?{...x,syncStatus:"pending"}:x);
@@ -180,8 +239,9 @@ document.addEventListener("click",e=>{
     else if(x==="newExpense")openForm("expense");
     else if(x==="home")show("home");
     else if(x==="movements")show("movements");
-    else if(x==="prevMonth"){currentMonth=(currentMonth+11)%12;render()}
-    else if(x==="nextMonth"){currentMonth=(currentMonth+1)%12;render()}
+    else if(x==="prevMonth")shiftMonth(-1);
+    else if(x==="nextMonth")shiftMonth(1);
+    else if(x==="today")selectToday();
   }
   const nav=e.target.closest("[data-nav]");
   if(nav)show(nav.dataset.nav);
@@ -194,16 +254,21 @@ document.addEventListener("click",e=>{
 });
 document.getElementById("saveBtn").addEventListener("click",saveMovement);
 document.getElementById("settingsBtn").addEventListener("click",()=>show("settings"));
-document.getElementById("connectExcelBtn").addEventListener("click",async()=>{
-  const el=document.getElementById("connectionStatus");
-  el.textContent="Probando envío…";
-  try{
-    await fetch(APP_CONFIG.apiUrl,{method:"POST",mode:"no-cors",headers:{"Content-Type":"text/plain;charset=utf-8"},body:JSON.stringify({tipo:"gasto",fecha:"2026-09-25",motivo:"Supermercado",descripcion:"PRUEBA CONEXION V3",importe:1})});
-    el.textContent="✓ Solicitud enviada. Buscá PRUEBA CONEXION V3 en Google Sheets.";
-  }catch(e){ el.textContent="No se pudo enviar. Revisá Internet o la URL del despliegue."; }
-});
 document.getElementById("searchInput").addEventListener("input",render);
 
+document.getElementById("yearSelect").innerHTML=Array.from({length:MAX_YEAR-MIN_YEAR+1},(_,i)=>`<option value="${MIN_YEAR+i}">${MIN_YEAR+i}</option>`).join("");
+document.getElementById("monthSelect").innerHTML=monthLong.map((name,i)=>`<option value="${i}">${name}</option>`).join("");
+document.getElementById("yearSelect").addEventListener("change",e=>setPeriod(Number(e.target.value),currentMonth));
+document.getElementById("monthSelect").addEventListener("change",e=>setPeriod(currentYear,Number(e.target.value)));
+document.getElementById("dateInput").addEventListener("change",refreshFutureNotice);
+document.getElementById("localNotice").hidden=!localDemo;
+document.addEventListener("visibilitychange",()=>{
+  if(document.visibilityState!=="visible")return;
+  const now=isoDate(new Date()).slice(0,7);
+  const selected=`${currentYear}-${String(currentMonth+1).padStart(2,"0")}`;
+  if(now!==lastTodayPeriod&&activeScreen!=="movementForm"&&selected===lastTodayPeriod)selectToday();
+  lastTodayPeriod=now;
+});
 document.getElementById("dateInput").value=isoDate(new Date());
 populateMotivos();
 render();
